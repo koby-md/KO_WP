@@ -17,14 +17,15 @@ function formatViews(views) {
   return views.toString()
 }
 
-let handler = async (m, { conn, text }) => {
+let handler = async (m, { conn, text, usedPrefix }) => {
   if (!text) throw '🛡 اكتب اسم الفيديو أو الأغنية'
 
   try {
-    const search = await yts(text)
     await m.react('⏳')
-    await m.reply (wait)
-    if (!search.videos.length) {
+
+    const search = await yts(text)
+
+    if (!search.videos || !search.videos.length) {
       return m.reply('❌ لم يتم العثور على نتائج')
     }
 
@@ -52,8 +53,7 @@ let handler = async (m, { conn, text }) => {
               },
 
               body: {
-                text:
-`🎵 *${v.title}*
+                text: `🎵 *${v.title}*
 
 👤 Author: ${v.author.name}
 ⏱️ Duration: ${v.timestamp}
@@ -63,31 +63,23 @@ let handler = async (m, { conn, text }) => {
               },
 
               footer: {
-                text: 'اختر أحد الخيارات'
+                text: '🤍 KOBY 🤍 | اختر صيغة التحميل'
               },
 
               nativeFlowMessage: {
                 buttons: [
                   {
-                    name: 'cta_copy',
+                    name: 'quick_reply',
                     buttonParamsJson: JSON.stringify({
-                      display_text: '📋 Copy URL',
-                      copy_code: v.url
-                    })
-                  },
-                  {
-                    name: 'cta_url',
-                    buttonParamsJson: JSON.stringify({
-                      display_text: '🌐 Open URL',
-                      url: v.url,
-                      merchant_url: v.url
+                      display_text: '🎵 Download Audio',
+                      id: `${usedPrefix}ytmp3 ${v.url} n/a`
                     })
                   },
                   {
                     name: 'quick_reply',
                     buttonParamsJson: JSON.stringify({
-                      display_text: '📥 Download',
-                      id: `.play ${v.url}`
+                      display_text: '🎬 Download Video',
+                      id: `${usedPrefix}ytmp4 ${v.url} n/a`
                     })
                   }
                 ]
@@ -101,21 +93,23 @@ let handler = async (m, { conn, text }) => {
         quoted: m
       }
     )
-    await m.react('💡')
+
     await conn.relayMessage(
       m.chat,
       msg.message,
       { messageId: msg.key.id }
     )
 
+    await m.react('✅')
+
   } catch (e) {
     console.error(e)
-    m.reply('❌ حدث خطأ أثناء البحث')
+    await m.reply('❌ حدث خطأ أثناء البحث')
   }
 }
 
-handler.help = ['yts <query>']
-handler.tags = ['search']
-handler.command = /^yts$/i
+handler.help = ['play']
+handler.tags = ['dl']
+handler.command = /^play$/i
 
 export default handler

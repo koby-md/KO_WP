@@ -1,49 +1,115 @@
-import yts from 'yt-search';
+import {
+  prepareWAMessageMedia,
+  generateWAMessageFromContent
+} from '@whiskeysockets/baileys'
 
-let handler = async (m, { conn, usedPrefix, text }) => {
-    if (!text) {
-        return conn.reply(m.chat, '> للتنزيل من يوتيب ❇️', m);
+import yts from 'yt-search'
+
+function formatViews(views) {
+  if (views >= 1000000) {
+    return (views / 1000000).toFixed(1).replace('.0', '') + 'M'
+  }
+
+  if (views >= 1000) {
+    return (views / 1000).toFixed(1).replace('.0', '') + 'K'
+  }
+
+  return views.toString()
+}
+
+let handler = async (m, { conn, text, usedPrefix }) => {
+  if (!text) throw '🛡 اكتب اسم الفيديو أو الأغنية'
+
+  try {
+    await m.react('⏳')
+
+    const search = await yts(text)
+
+    if (!search.videos || !search.videos.length) {
+      return m.reply('❌ لم يتم العثور على نتائج')
     }
 
-    try {
-        let result = await yts(text);
-        let ytres = result.videos;
+    const v = search.videos[0]
 
-        if (!ytres || ytres.length === 0) {
-            return conn.reply(m.chat, 'No results found.', m);
+    const media = await prepareWAMessageMedia(
+      {
+        image: { url: v.thumbnail }
+      },
+      {
+        upload: conn.waUploadToServer
+      }
+    )
 
+    const msg = generateWAMessageFromContent(
+      m.chat,
+      {
+        viewOnceMessage: {
+          message: {
+            interactiveMessage: {
+              header: {
+                hasMediaAttachment: true,
+                imageMessage: media.imageMessage,
+                title: '🎬 YouTube KOBY 🧬'
+              },
+
+              body: {
+                text: `🎵 *${v.title}*
+
+👤 Author: ${v.author.name}
+⏱️ Duration: ${v.timestamp}
+👁️ Views: ${formatViews(v.views)}
+
+🔗 ${v.url}`
+              },
+
+              footer: {
+                text: '🤍 KOBY 🤍 | اختر صيغة التحميل'
+              },
+
+              nativeFlowMessage: {
+                buttons: [
+                  {
+                    name: 'quick_reply',
+                    buttonParamsJson: JSON.stringify({
+                      display_text: '🎵 Download Audio',
+                      id: `${usedPrefix}ytmp3 ${v.url} n/a`
+                    })
+                  },
+                  {
+                    name: 'quick_reply',
+                    buttonParamsJson: JSON.stringify({
+                      display_text: '🎬 Download Video',
+                      id: `${usedPrefix}ytmp4 ${v.url} n/a`
+                    })
+                  }
+                ]
+              }
+            }
+          }
         }
+      },
+      {
+        userJid: conn.user.jid,
+        quoted: m
+      }
+    )
 
-        let v = ytres[0];
+    await conn.relayMessage(
+      m.chat,
+      msg.message,
+      { messageId: msg.key.id }
+    )
 
-        // مصفوفة الأزرار
-await m.react('⏳️');
-        let buttons = [
-            { buttonId: `${usedPrefix}ytmp3 ${v.url}`, buttonText: { displayText: '🎧 Audio' }, type: 1 },
-            { buttonId: `${v.url}`, buttonText: { displayText: '🎬 Video' }, type: 1 }
-        ];
+    await m.react('✅')
 
-        // إرسال الصورة مع العنوان والأزرار في رسالة واحدة
-        await conn.sendMessage(
-            m.chat,
-            {
-                image: { url: v.thumbnail },
-                caption: `*${v.title}*\n\n🔗 ${v.url}\n\n*_📥 إختر الوسيلة للتنزيل_*`,
-                footer: '🤍KOBY🤍',
-                buttons: buttons,
-                headerType: 4
-            },
-            { quoted: m }
-        );
+  } catch (e) {
+    console.error(e)
+    await m.reply('❌ حدث خطأ أثناء البحث')
+  }
+}
 
-    } catch (e) {
-        console.log(e);
-        m.reply('حدث خطأ، يرجى المحاولة لاحقاً.');
-    }
-};
+handler.help = ['play']
+handler.tags = ['dl']
+handler.command = /^play$/i
 
-handler.help = ['play'];
-handler.tags = ['dl'];
-handler.command = /^play$/i;
-
-export default handler;
+export default handler
